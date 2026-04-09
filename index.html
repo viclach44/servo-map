@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Mesure Superficie</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet" />
+
+  <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
+  <link href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+
+  <style>
+    body { margin:0; padding:0; }
+    #map { position:absolute; top:0; bottom:0; width:100%; }
+    #area {
+      position:absolute;
+      bottom:10px;
+      left:10px;
+      background:white;
+      padding:10px;
+      font-weight:bold;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+<div id="area">Superficie: 0 pi²</div>
+
+<script>
+  mapboxgl.accessToken = 'pk.eyJ1IjoiaW5mb2FwcG9sb24iLCJhIjoiY21ucm91aGZ6MDRpejJyb2hpbDlrcm1udCJ9.ZWq2rK8RAtzX-LB8sX86NA';
+
+  const map = new mapboxgl.Map({
+    container: 'map',
+    style: 'mapbox://styles/mapbox/satellite-v9',
+    center: [-73.5673, 45.5017],
+    zoom: 18
+  });
+
+  const draw = new MapboxDraw({
+    displayControlsDefault: false,
+    controls: {
+      polygon: true,
+      trash: true
+    }
+  });
+
+  map.addControl(draw);
+
+  function updateArea() {
+    const data = draw.getAll();
+    const areaDiv = document.getElementById('area');
+
+    if (data.features.length > 0) {
+      const areaMeters = turf.area(data);
+      const areaFeet = areaMeters * 10.7639;
+      areaDiv.innerHTML = "Superficie: " + areaFeet.toFixed(2) + " pi²";
+    } else {
+      areaDiv.innerHTML = "Superficie: 0 pi²";
+    }
+  }
+
+  map.on('draw.create', updateArea);
+  map.on('draw.update', updateArea);
+  map.on('draw.delete', updateArea);
+</script>
+
+</body>
+</html>
