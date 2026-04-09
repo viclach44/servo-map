@@ -1,73 +1,93 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
-  <meta charset="utf-8" />
-  <title>Mesure Superficie</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8">
+    <title>Estimateur de Superficie - Québec (pi²)</title>
+    <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
+    <link href="https://api.mapbox.com/mapbox-gl-js/v3.1.0/mapbox-gl.css" rel="stylesheet">
+    <script src="https://api.mapbox.com/mapbox-gl-js/v3.1.0/mapbox-gl.js"></script>
+    
+    <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
+    <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css" type="text/css">
+    <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.min.js"></script>
+    <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-geocoder/v5.0.0/mapbox-gl-geocoder.css" type="text/css">
+    <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
 
-  <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
-  <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet" />
-
-  <script src="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.js"></script>
-  <link href="https://api.mapbox.com/mapbox-gl-js/plugins/mapbox-gl-draw/v1.4.3/mapbox-gl-draw.css" rel="stylesheet" />
-
-  <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
-
-  <style>
-    body { margin:0; padding:0; }
-    #map { position:absolute; top:0; bottom:0; width:100%; }
-    #area {
-      position:absolute;
-      bottom:10px;
-      left:10px;
-      background:white;
-      padding:10px;
-      font-weight:bold;
-    }
-  </style>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+        .calculation-box {
+            width: 220px; position: absolute; bottom: 40px; left: 20px;
+            background-color: rgba(255, 255, 255, 0.95); padding: 20px; text-align: center;
+            border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            border: 1px solid #ddd;
+        }
+        .calculation-box p { margin: 0; color: #555; font-size: 14px; }
+        #calculated-area { font-weight: bold; font-size: 24px; color: #007cbf; margin: 5px 0; }
+        .unit { font-weight: bold; color: #333; }
+    </style>
 </head>
-
 <body>
 
 <div id="map"></div>
-<div id="area">Superficie: 0 pi²</div>
+<div class="calculation-box">
+    <p>Superficie estimée :</p>
+    <div id="calculated-area">0</div>
+    <p class="unit">pieds carrés (pi²)</p>
+</div>
 
 <script>
-  mapboxgl.accessToken = 'pk.eyJ1IjoiaW5mb2FwcG9sb24iLCJhIjoiY21ucm91aGZ6MDRpejJyb2hpbDlrcm1udCJ9.ZWq2rK8RAtzX-LB8sX86NA';
+    // REMPLACEZ PAR VOTRE TOKEN MAPBOX
+	mapboxgl.accessToken = 'pk.eyJ1IjoiaW5mb2FwcG9sb24iLCJhIjoiY21ucm91aGZ6MDRpejJyb2hpbDlrcm1udCJ9.ZWq2rK8RAtzX-LB8sX86NA';
+    
+    const map = new mapboxgl.Map({
+        container: 'map',
+        style: 'mapbox://styles/mapbox/satellite-streets-v12',
+        center: [-71.2075, 46.8139], // Québec
+        zoom: 16, // Zoom plus proche par défaut pour les propriétés
+        pitch: 0
+    });
 
-  const map = new mapboxgl.Map({
-    container: 'map',
-    style: 'mapbox://styles/mapbox/satellite-v9',
-    center: [-73.5673, 45.5017],
-    zoom: 18
-  });
+    // Barre de recherche
+    const geocoder = new MapboxGeocoder({
+        accessToken: mapboxgl.accessToken,
+        mapboxgl: mapboxgl,
+        placeholder: 'Rechercher une adresse...',
+        countries: 'ca',
+        language: 'fr'
+    });
+    map.addControl(geocoder, 'top-left');
 
-  const draw = new MapboxDraw({
-    displayControlsDefault: false,
-    controls: {
-      polygon: true,
-      trash: true
+    // Outils de dessin
+    const draw = new MapboxDraw({
+        displayControlsDefault: false,
+        controls: {
+            polygon: true,
+            trash: true
+        },
+        defaultMode: 'draw_polygon'
+    });
+    map.addControl(draw, 'top-right');
+
+    map.on('draw.create', updateArea);
+    map.on('draw.delete', updateArea);
+    map.on('draw.update', updateArea);
+
+    function updateArea(e) {
+        const data = draw.getAll();
+        const answer = document.getElementById('calculated-area');
+        if (data.features.length > 0) {
+            const areaInMeters = turf.area(data);
+            
+            // Conversion : 1 mètre carré = 10.7639 pieds carrés
+            const areaInSqFt = areaInMeters * 10.7639;
+            
+            // Affichage avec séparateur de milliers pour la lisibilité
+            answer.innerHTML = Math.round(areaInSqFt).toLocaleString('fr-CA');
+        } else {
+            answer.innerHTML = '0';
+        }
     }
-  });
-
-  map.addControl(draw);
-
-  function updateArea() {
-    const data = draw.getAll();
-    const areaDiv = document.getElementById('area');
-
-    if (data.features.length > 0) {
-      const areaMeters = turf.area(data);
-      const areaFeet = areaMeters * 10.7639;
-      areaDiv.innerHTML = "Superficie: " + areaFeet.toFixed(2) + " pi²";
-    } else {
-      areaDiv.innerHTML = "Superficie: 0 pi²";
-    }
-  }
-
-  map.on('draw.create', updateArea);
-  map.on('draw.update', updateArea);
-  map.on('draw.delete', updateArea);
 </script>
 
 </body>
